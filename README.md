@@ -94,6 +94,22 @@ let request = Components.Schemas.SendEmailRequest(
 try await client.send(email: request)
 ```
 
+## Errors
+
+When Resend answers a request with a status code other than success, `ResendClient` throws `ResendError`, which carries only the status code:
+
+```swift
+do {
+    try await client.send(email: request)
+} catch let error as ResendError where error.statusCode == 429 || error.statusCode >= 500 {
+    // Rate limited or unavailable: retry later.
+} catch is ResendError {
+    // Refused: retrying the same request won't help.
+}
+```
+
+`ResendError` never includes the request or the response body, so it is safe to log. Transport failures are thrown as they come from the underlying client.
+
 ## What Is Generated vs Handwritten
 
 There are two layers in this package.
@@ -103,12 +119,14 @@ There are two layers in this package.
 - [Sources/ResendKit/ResendClient.swift](Sources/ResendKit/ResendClient.swift)
 - [Sources/ResendKit/Middlewares/ResendAPIKeyMiddleware.swift](Sources/ResendKit/Middlewares/ResendAPIKeyMiddleware.swift)
 - [Sources/ResendKit/Types/Attachment.swift](Sources/ResendKit/Types/Attachment.swift)
+- [Sources/ResendKit/Types/ResendError.swift](Sources/ResendKit/Types/ResendError.swift)
 
 This layer is responsible for:
 
 - authentication middleware
 - the public `ResendClient` API
 - targeted schema customization where needed
+- the error thrown for unsuccessful responses
 
 ### Generated layer
 
@@ -129,7 +147,8 @@ Sources/ResendKit/
 ├── Middlewares/
 │   └── ResendAPIKeyMiddleware.swift
 └── Types/
-    └── Attachment.swift
+    ├── Attachment.swift
+    └── ResendError.swift
 ```
 
 ### File responsibilities
@@ -144,6 +163,8 @@ Sources/ResendKit/
   - injects the `Authorization` header for API requests
 - `Types/Attachment.swift`
   - custom schema replacement for attachment content as `Data`
+- `Types/ResendError.swift`
+  - error thrown with the status code when Resend refuses a request
 
 ## Official Spec Reference
 
